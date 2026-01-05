@@ -20,14 +20,14 @@ from bpy_extras.io_utils import (
     path_reference_mode,
 )
 from bpy_extras.image_utils import load_image
-from bpy_extras import node_shader_utils
+#from bpy_extras import node_shader_utils
 
 
 bl_info = {
     "name": "Ignition Track Importer",
     "author": "Luke Benstead",
     "version": (1, 0, 20220430),
-    "blender": (2, 80, 0),
+    "blender": (2, 73, 0),
     "location": "File > Import-Export",
     "description": "Import a track from the game Ignition",
     "warning": "",
@@ -89,10 +89,14 @@ class ImportIgnitionTrack(bpy.types.Operator, ImportHelper):
             mat = bpy.data.materials.new("Material{}".format(i))
             mat.use_nodes = True
 
-            bsdf = bsdf = mat.node_tree.nodes["Principled BSDF"]
+            ##print("materials:", list(mat.node_tree.nodes))
+            bsdf = bsdf = mat.node_tree.nodes["Output"] #["Principled BSDF"]
             base_color_texture = mat.node_tree.nodes.new('ShaderNodeTexImage')
             base_color_texture.image = tex
-            mat.node_tree.links.new(bsdf.inputs['Base Color'], base_color_texture.outputs['Color'])
+            ##print("bsdf.inputs:", list(bsdf.inputs))
+            ##print("bct.outputs:", list(base_color_texture.outputs))
+            #mat.node_tree.links.new(bsdf.inputs['Base Color'], base_color_texture.outputs['Color'])
+            mat.node_tree.links.new(bsdf.inputs[0], base_color_texture.outputs[0])
 
     def _read_mesh(self, filename, mesh_count, places):
         vertices = []
@@ -104,7 +108,8 @@ class ImportIgnitionTrack(bpy.types.Operator, ImportHelper):
         msh = bpy.data.meshes.new("TrackMesh")
         obj = bpy.data.objects.new("Track", msh)
 
-        scale = 1.0 / 10.0
+        #scale = 1.0 / 10.0
+        scale = 1.0
 
         for j in range(mesh_count):
             buffer, data = data[:4], data[4:]
@@ -119,10 +124,12 @@ class ImportIgnitionTrack(bpy.types.Operator, ImportHelper):
                 vertex = struct.unpack("<iii", buffer)
 
                 x = vertex[0] + places[j][2]
-                y = vertex[1] - places[j][3]
+                #y = vertex[1] - places[j][3]
+                y = vertex[1] + places[j][3]
                 z = vertex[2] + places[j][4]
 
-                vertices.append((x * scale, z * scale, -y * scale))
+                #vertices.append((x * scale, z * scale, -y * scale))
+                vertices.append((x * scale, z * scale, y * scale))
 
             for i in range(poly_count):
                 buffer, data = data[:44], data[44:]
@@ -162,9 +169,12 @@ class ImportIgnitionTrack(bpy.types.Operator, ImportHelper):
         mesh_count, places = self._read_places(place_name)
         obj = self._read_mesh(mesh_name, mesh_count, places)
         palette = self._read_palette(pal_name)
-        self._read_textures(tex_name, palette)
+        #self._read_textures(tex_name, palette)
 
-        context.view_layer.active_layer_collection.collection.objects.link(obj)
+        #context.view_layer.active_layer_collection.collection.objects.link(obj)
+        context.scene.objects.link(obj)
+        context.scene.objects.active = obj
+        obj.select = True
 
         return {'FINISHED'}
 
@@ -192,9 +202,11 @@ def make_annotations(cls):
 def register():
     make_annotations(ImportIgnitionTrack)
     bpy.utils.register_class(ImportIgnitionTrack)
-    bpy.types.TOPBAR_MT_file_import.append(menu_func_import_mesh)
+    #bpy.types.TOPBAR_MT_file_import.append(menu_func_import_mesh)
+    bpy.types.INFO_MT_file_import.append(menu_func_import_mesh)
 
 
 def unregister():
     bpy.utils.unregister_class(ImportIgnitionTrack)
-    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import_mesh)
+    #bpy.types.TOPBAR_MT_file_import.remove(menu_func_import_mesh)
+    bpy.types.INFO_MT_file_import.remove(menu_func_import_mesh)
